@@ -10,6 +10,16 @@
 #' @export
 rsaga.get.modules.path = function(sysname = Sys.info()["sysname"], saga.path, root, cmd)
 {
+  if (missing(root) || is.null(root)) {
+    if (sysname == "Windows") {
+      root = "C:/"
+    } else if (sysname == "Darwin") {
+      root = "/usr/local/Cellar"
+    } else {
+      root = "/usr"
+    }
+  }
+
   modules = NULL
   if (sysname == "Windows") {
     # Module folder changed with SAGA Version 3+
@@ -45,7 +55,7 @@ rsaga.get.modules.path = function(sysname = Sys.info()["sysname"], saga.path, ro
       modules = gsub("/libio_gdal.*", x = modules, replacement = "")
     }
 
-    if (is.null(modules)) {
+    if (is.null(modules) || is.na(modules)) {
       stop("SAGA modules not found")
     }
   }
@@ -188,7 +198,7 @@ rsaga.env = function(path = NULL, modules = NULL, workspace = ".",
       cat("Found SAGA command line program. SAGA modules path not specified, looking for it now... \n")
 
       # Search for modules path
-      modules = rsaga.get.modules.path(saga.path = path)
+      modules = rsaga.get.modules.path(saga.path = path, root = root, cmd = cmd)
 
       # Check if modules path is valid
       if (!file.exists(modules)) {

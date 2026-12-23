@@ -96,3 +96,57 @@ test_that("Error message for wrong arguments in Geoprocessor", {
                      env = env),
                regexp = "^.*Wrong paramters used.*$")
 })
+
+test_that("rsaga.env forwards root to rsaga.get.modules.path on Unix", {
+  testthat::skip_if_not_installed("testthat", "3.2.0")
+
+  tmp <- tempfile("rsaga_env_root_")
+  bin_dir <- file.path(tmp, "bin")
+  lib_dir <- file.path(tmp, "lib", "saga")
+  empty_dir <- file.path(tmp, "empty")
+  dir.create(bin_dir, recursive = TRUE)
+  dir.create(lib_dir, recursive = TRUE)
+  dir.create(empty_dir, recursive = TRUE)
+  file.create(file.path(bin_dir, "saga_cmd"))
+  file.create(file.path(lib_dir, "libio_gdal.so"))
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+
+  old_saga_mlb <- Sys.getenv("SAGA_MLB", unset = NA)
+  on.exit(
+    if (is.na(old_saga_mlb)) Sys.unsetenv("SAGA_MLB") else Sys.setenv(SAGA_MLB = old_saga_mlb),
+    add = TRUE
+  )
+  Sys.unsetenv("SAGA_MLB")
+
+  orig_dir_exists <- base::dir.exists
+  testthat::local_mocked_bindings(
+    Sys.info = function() c(sysname = "Linux"),
+    dir.exists = function(paths) {
+      if (all(grepl("^/usr", paths))) return(FALSE)
+      orig_dir_exists(paths)
+    },
+    .package = "base"
+  )
+
+  env <- rsaga.env(path = bin_dir, root = tmp, workspace = tmp, version = NA)
+  expect_equal(env$path, bin_dir)
+  expect_equal(env$modules, lib_dir)
+
+  expect_error(
+    rsaga.get.modules.path(sysname = "Linux", saga.path = bin_dir, root = empty_dir, cmd = "saga_cmd"),
+    "SAGA modules not found"
+  )
+
+  orig_list_files <- base::list.files
+  testthat::local_mocked_bindings(
+    list.files = function(path = ".", ...) {
+      if (identical(path, "/usr")) return(character(0))
+      orig_list_files(path = path, ...)
+    },
+    .package = "base"
+  )
+  expect_error(
+    rsaga.get.modules.path(sysname = "Linux", saga.path = bin_dir, cmd = "saga_cmd"),
+    "SAGA modules not found"
+  )
+})
